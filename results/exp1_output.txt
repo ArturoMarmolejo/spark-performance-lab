@@ -1,0 +1,41 @@
+[exp1] trips read: 9554778
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- Sort [trips#118L DESC NULLS LAST], true, 0
+   +- Exchange rangepartitioning(trips#118L DESC NULLS LAST, 200), ENSURE_REQUIREMENTS, [plan_id=118]
+      +- HashAggregate(keys=[Borough#64, Zone#65], functions=[count(1), avg(fare_amount#10), sum(total_amount#16)])
+         +- Exchange hashpartitioning(Borough#64, Zone#65, 200), ENSURE_REQUIREMENTS, [plan_id=115]
+            +- HashAggregate(keys=[Borough#64, Zone#65], functions=[partial_count(1), partial_avg(fare_amount#10), partial_sum(total_amount#16)])
+               +- Project [fare_amount#10, total_amount#16, Borough#64, Zone#65]
+                  +- BroadcastHashJoin [PULocationID#7], [LocationID#63], Inner, BuildRight, false
+                     :- Filter isnotnull(PULocationID#7)
+                     :  +- FileScan parquet [PULocationID#7,fare_amount#10,total_amount#16] Batched: true, DataFilters: [isnotnull(PULocationID#7)], Format: Parquet, Location: InMemoryFileIndex(3 paths)[file:/home/arthu/spark-performance-lab/data/yellow_2024-01.parquet, fi..., PartitionFilters: [], PushedFilters: [IsNotNull(PULocationID)], ReadSchema: struct<PULocationID:int,fare_amount:double,total_amount:double>
+                     +- BroadcastExchange HashedRelationBroadcastMode(List(cast(input[0, int, false] as bigint)),false), [plan_id=110]
+                        +- Filter isnotnull(LocationID#63)
+                           +- FileScan csv [LocationID#63,Borough#64,Zone#65] Batched: false, DataFilters: [isnotnull(LocationID#63)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/home/arthu/spark-performance-lab/data/taxi_zone_lookup.csv], PartitionFilters: [], PushedFilters: [IsNotNull(LocationID)], ReadSchema: struct<LocationID:int,Borough:string,Zone:string>
+
+
+[timing] exp1 | default settings (AQE on, 200 shuffle partitions): 3.12s (median of 1)
+== exp1: default settings (AQE on, 200 shuffle partitions): 10 stages, top 5 by executor time ==
+stage  tasks  run_s  in_MiB shufR_MiB shufW_MiB   task ms min/med/max   max/med
+    7     12   16.6    31.8       0.0       0.2     258/ 1783/  1868      1.0
+    3     12    4.2     6.6       0.0       0.0     175/  441/   450      1.0
+    0      1    0.2     0.0       0.0       0.0     324/  324/   324      1.0
+   11      1    0.1     0.0       0.2       0.0     149/  149/   149      1.0
+    9      1    0.1     0.0       0.2       0.0     107/  107/   107      1.0
++---------+----------------------------+------+--------+-----------+
+|Borough  |Zone                        |trips |avg_fare|revenue    |
++---------+----------------------------+------+--------+-----------+
+|Manhattan|Midtown Center              |453826|15.55   |1.0814399E7|
+|Manhattan|Upper East Side South       |439139|12.49   |8694660.0  |
+|Queens   |JFK Airport                 |429746|59.67   |3.3137538E7|
+|Manhattan|Upper East Side North       |416509|13.06   |8477185.0  |
+|Manhattan|Midtown East                |336460|15.14   |7829595.0  |
+|Manhattan|Times Sq/Theatre District   |331570|17.9    |8837198.0  |
+|Manhattan|Penn Station/Madison Sq West|319706|16.2    |7690498.0  |
+|Manhattan|Lincoln Square East         |316314|13.63   |6690757.0  |
+|Queens   |LaGuardia Airport           |284362|41.83   |1.8671643E7|
+|Manhattan|Upper West Side South       |281730|13.73   |5968122.0  |
++---------+----------------------------+------+--------+-----------+
+only showing top 10 rows
+

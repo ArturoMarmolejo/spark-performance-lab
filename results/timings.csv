@@ -1,0 +1,15 @@
+experiment,label,seconds
+exp1,"default settings (AQE on, 200 shuffle partitions)",3.12
+exp2,sort-merge join,3.27
+exp2,broadcast hash join (hint),0.94
+exp3,"AQE off, 4 shuffle partitions",2.79
+exp3,"AQE off, 12 shuffle partitions",1.74
+exp3,"AQE off, 50 shuffle partitions",1.9
+exp3,"AQE off, 200 shuffle partitions",1.9
+exp3,"AQE off, 1000 shuffle partitions",2.69
+exp3,"AQE off, 4000 shuffle partitions",5.63
+exp3,"AQE on (coalescing), 200 initial partitions",1.87
+exp3,"AQE on (coalescing), 4000 initial partitions",1.94
+exp4,"skewed key, AQE off",3.82
+exp4,"skewed key, AQE skew-join handling",2.04
+exp4,"skewed key, salting (16 salts)",2.13

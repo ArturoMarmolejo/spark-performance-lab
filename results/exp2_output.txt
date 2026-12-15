@@ -1,0 +1,51 @@
+
+===== sort-merge join =====
+== Physical Plan ==
+*(6) HashAggregate(keys=[Borough#64, Zone#65], functions=[count(1), sum(total_amount#16)])
++- Exchange hashpartitioning(Borough#64, Zone#65, 200), ENSURE_REQUIREMENTS, [plan_id=94]
+   +- *(5) HashAggregate(keys=[Borough#64, Zone#65], functions=[partial_count(1), partial_sum(total_amount#16)])
+      +- *(5) Project [total_amount#16, Borough#64, Zone#65]
+         +- *(5) SortMergeJoin [PULocationID#7], [LocationID#63], Inner
+            :- *(2) Sort [PULocationID#7 ASC NULLS FIRST], false, 0
+            :  +- Exchange hashpartitioning(PULocationID#7, 200), ENSURE_REQUIREMENTS, [plan_id=77]
+            :     +- *(1) Filter isnotnull(PULocationID#7)
+            :        +- *(1) ColumnarToRow
+            :           +- FileScan parquet [PULocationID#7,total_amount#16] Batched: true, DataFilters: [isnotnull(PULocationID#7)], Format: Parquet, Location: InMemoryFileIndex(3 paths)[file:/home/arthu/spark-performance-lab/data/yellow_2024-01.parquet, fi..., PartitionFilters: [], PushedFilters: [IsNotNull(PULocationID)], ReadSchema: struct<PULocationID:int,total_amount:double>
+            +- *(4) Sort [LocationID#63 ASC NULLS FIRST], false, 0
+               +- Exchange hashpartitioning(LocationID#63, 200), ENSURE_REQUIREMENTS, [plan_id=85]
+                  +- *(3) Filter isnotnull(LocationID#63)
+                     +- FileScan csv [LocationID#63,Borough#64,Zone#65] Batched: false, DataFilters: [isnotnull(LocationID#63)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/home/arthu/spark-performance-lab/data/taxi_zone_lookup.csv], PartitionFilters: [], PushedFilters: [IsNotNull(LocationID)], ReadSchema: struct<LocationID:int,Borough:string,Zone:string>
+
+
+[timing] exp2 | sort-merge join: 3.27s (median of 3)
+== exp2: sort-merge join: 19 stages, top 5 by executor time ==
+stage  tasks  run_s  in_MiB shufR_MiB shufW_MiB   task ms min/med/max   max/med
+    5    200   28.6     0.0      63.6       0.0      27/   79/  1005     12.7
+    9    200   20.3     0.0      63.6       0.0      21/   59/   882     14.9
+   13    200   17.5     0.0      63.6       0.0      14/   50/   845     16.9
+   17    200   13.9     0.0      63.6       0.0      11/   37/   585     15.8
+    4     12   10.0    21.6       0.0      63.6      39/ 1084/  1211      1.1
+
+===== broadcast hash join (hint) =====
+== Physical Plan ==
+*(3) HashAggregate(keys=[Borough#64, Zone#65], functions=[count(1), sum(total_amount#16)])
++- Exchange hashpartitioning(Borough#64, Zone#65, 200), ENSURE_REQUIREMENTS, [plan_id=676]
+   +- *(2) HashAggregate(keys=[Borough#64, Zone#65], functions=[partial_count(1), partial_sum(total_amount#16)])
+      +- *(2) Project [total_amount#16, Borough#64, Zone#65]
+         +- *(2) BroadcastHashJoin [PULocationID#7], [LocationID#63], Inner, BuildRight, false
+            :- *(2) Filter isnotnull(PULocationID#7)
+            :  +- *(2) ColumnarToRow
+            :     +- FileScan parquet [PULocationID#7,total_amount#16] Batched: true, DataFilters: [isnotnull(PULocationID#7)], Format: Parquet, Location: InMemoryFileIndex(3 paths)[file:/home/arthu/spark-performance-lab/data/yellow_2024-01.parquet, fi..., PartitionFilters: [], PushedFilters: [IsNotNull(PULocationID)], ReadSchema: struct<PULocationID:int,total_amount:double>
+            +- BroadcastExchange HashedRelationBroadcastMode(List(cast(input[0, int, false] as bigint)),false), [plan_id=670]
+               +- *(1) Filter isnotnull(LocationID#63)
+                  +- FileScan csv [LocationID#63,Borough#64,Zone#65] Batched: false, DataFilters: [isnotnull(LocationID#63)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/home/arthu/spark-performance-lab/data/taxi_zone_lookup.csv], PartitionFilters: [], PushedFilters: [IsNotNull(LocationID)], ReadSchema: struct<LocationID:int,Borough:string,Zone:string>
+
+
+[timing] exp2 | broadcast hash join (hint): 0.94s (median of 3)
+== exp2: broadcast hash join (hint): 12 stages, top 5 by executor time ==
+stage  tasks  run_s  in_MiB shufR_MiB shufW_MiB   task ms min/med/max   max/med
+   20     12    6.7    21.6       0.0       0.2      66/  742/   799      1.1
+   26     12    5.1    21.6       0.0       0.2      54/  559/   666      1.2
+   23     12    4.8    21.6       0.0       0.2      14/  521/   630      1.2
+   29     12    4.1    21.6       0.0       0.2      21/  411/   562      1.4
+   21    200    0.9     0.0       0.2       0.0       5/   13/    37      2.8
